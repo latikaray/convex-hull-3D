@@ -1,0 +1,12 @@
+# A unit cube (8 corners) plus one point at the center.
+# A correct convex hull should discard the center point and return
+# exactly 8 vertices and 12 triangular faces.
+v -1 -1 -1
+v  1 -1 -1
+v  1  1 -1
+v -1  1 -1
+v -1 -1  1
+v  1 -1  1
+v  1  1  1
+v -1  1  1
+v  0  0  0
