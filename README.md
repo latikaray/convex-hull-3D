@@ -1,88 +1,121 @@
-# 3D Convex Hull Builder (C++)
+# 3D Convex Hull Builder
 
-A small, self-contained C++17 project that loads a 3D point cloud (from an
-OBJ mesh or randomly generated), computes its convex hull using the
-brute-force face-testing algorithm, and writes the result back out as an
-OBJ file. Includes a half-space point-in-hull test.
+![Build Status](https://github.com/latikaray/convex-hull-3d/actions/workflows/build.yml/badge.svg)
+![C++](https://img.shields.io/badge/C%2B%2B-17-blue)
 
-Built as a from-scratch geometry project — no external geometry/OBJ
-libraries — specifically to demonstrate custom data structures, OOP
-design, and computational geometry fundamentals: DSA + OOP + math/geometry
-in one small codebase.
+A C++17 implementation of the 3D convex hull problem — the computational
+geometry algorithm used across CAD, physics engines, and collision
+detection systems to find the minimal enclosing shape of a point set.
+Loads a mesh via a hand-written OBJ parser, computes the hull using a
+brute-force face-testing algorithm, and exports the result back to OBJ.
 
-## What it demonstrates
+Built from scratch with the C++ standard library only — no geometry or
+mesh-processing libraries — to work through the underlying data
+structures and math directly rather than call into an existing solver.
 
-- **Custom data structures**: a lightweight `Vec3` (vector/point) type and
-  a `Mesh` struct (vertex list + triangle face list) built from scratch,
-  not pulled from a library.
-- **OOP design**: `ConvexHullBuilder` encapsulates the algorithm state
-  (input points, tolerance) and exposes a minimal public interface
-  (`build()`, static `pointInHull()`).
-- **Computational geometry**: cross products for face normals, dot
-  products for half-space (which-side-of-a-plane) tests, and the
-  underlying logic of what makes a face part of a convex hull.
-- **File I/O / parsing**: a minimal hand-written OBJ parser and writer
-  (`v` and `f` lines only) — the same file format used across CAD,
-  mesh-processing, and 3D graphics tooling.
+## Overview
 
-## How the algorithm works
+Given a set of 3D points, a convex hull is the smallest convex shape
+that contains all of them — visually, the shape you'd get by shrink-
+wrapping the points. This project computes that hull for an arbitrary
+point cloud or an existing 3D mesh, and verifies correctness by
+confirming that interior points are correctly excluded from the result.
 
-For every triple of input points `(a, b, c)`:
-1. Compute the plane normal via `(b-a) × (c-a)`.
-2. Check every other point's signed distance from that plane
-   (`normal · (p - a)`).
-3. If all other points lie on one side, `(a, b, c)` is a face of the
-   convex hull; the winding order is chosen so the face normal points
-   outward.
+```
+Input: 40 random points  →  Hull: 20 vertices, 36 faces
+Input: cube + 1 interior point (9 pts)  →  Hull: 8 vertices (interior point discarded)
+```
 
-**Complexity: O(n⁴)** — O(n³) candidate triangles, each with an O(n) side
-test. This is the deliberately simple version, not Quickhull or an
-incremental hull algorithm (both O(n log n)). The trade-off is
-intentional: correctness and readability over asymptotic performance,
-which is exactly what makes it easy to explain and defend line-by-line
-in an interview. It's also the natural setup for a follow-up
-conversation about *how* you'd optimize it.
+## Features
 
-## Known limitation (intentionally left in, not hidden)
+- **OBJ mesh I/O** — reads and writes the Wavefront OBJ format
+  (vertices + triangular faces) with a parser built from scratch
+- **Convex hull computation** — brute-force face-testing algorithm using
+  cross products (face normals) and dot products (half-space tests)
+- **Point-in-hull test** — checks whether an arbitrary point lies inside
+  the computed hull using the hull's own face planes
+- **Deduplication** — hull output contains only vertices that are
+  actually part of the hull, correctly discarding interior points
+- **Zero external dependencies** — pure C++17 standard library
 
-With coplanar points — e.g. the four corners of a flat cube face — the
-brute-force test doesn't know a set of 4+ points is a single flat face.
-It will accept multiple valid 3-point triangles on that same plane
-instead of merging them into a clean two-triangle quad. Run the cube
-test below and you'll see 24 output faces instead of the "ideal" 12 —
-the hull's *shape* and *vertex set* are still exactly correct (8
-vertices for a cube), but the triangulation of flat faces is redundant.
+## Tech Stack
 
-This is a real, known trade-off of the brute-force approach (production
-libraries like Qhull handle it via merging coplanar facets), and being
-able to explain it — what's happening, why, and how you'd fix it — is
-stronger in an interview than a project with no rough edges at all.
+`C++17` · `STL` · Object-Oriented Design · Computational Geometry
 
-## Build & run
+## Architecture
+
+```
+src/
+├── Vec3.h          # 3D vector/point primitives (dot, cross, normalize)
+├── ObjIO.h          # Minimal OBJ file parser and writer
+├── ConvexHull.h      # ConvexHullBuilder — the core algorithm
+└── main.cpp          # CLI entry point
+```
+
+`ConvexHullBuilder` is the central class: constructed with a point set,
+it exposes `build()` (returns the hull as a `Mesh`) and a static
+`pointInHull()` for containment queries. Geometry primitives (`Vec3`)
+and file I/O (`ObjIO`) are kept as separate, single-responsibility
+headers rather than folded into the algorithm class.
+
+## Build & Run
+
+Requires a C++17 compiler (g++ or clang) — no other dependencies.
 
 ```bash
 g++ -std=c++17 -O2 -Wall -o hullbuilder src/main.cpp
 
-# Random 40-point cloud (no input file needed):
+# Run on a randomly generated 40-point cloud:
 ./hullbuilder
 
-# From a mesh file, with a specific output path:
+# Run on a mesh file, with a specified output path:
 ./hullbuilder models/cube_with_interior_point.obj hull_output.obj
 ```
+
+Continuous integration compiles and runs the project on every push —
+see the badge above.
+
+## Algorithm
+
+For every triple of input points `(a, b, c)`:
+1. Compute the candidate face's plane normal via `(b−a) × (c−a)`.
+2. Test every other point's signed distance from that plane.
+3. If all other points fall on one side, `(a, b, c)` is a face of the
+   convex hull; winding order is set so the normal points outward.
+
+**Complexity: O(n⁴)** — O(n³) candidate triangles, each with an O(n)
+side test. This is a deliberate choice: the brute-force version over
+faster alternatives like Quickhull or an incremental hull algorithm
+(both O(n log n)), prioritizing a correct, auditable implementation of
+the underlying geometry over asymptotic performance.
+
+## Engineering Trade-offs
+
+Coplanar points expose a real, known limitation of the brute-force
+approach: on a cube, all 4 corners of a flat face are coplanar, and the
+algorithm has no notion that they form a single flat face. It correctly
+identifies every valid 3-point triangle lying on that plane rather than
+merging them into a clean quad — so a cube produces 24 output faces
+instead of 12, even though the hull's vertex set and overall shape are
+exactly correct (8 vertices, verified in the test case below).
+
+Production-grade libraries (e.g. Qhull) solve this via facet merging.
+Left as-is here deliberately, as a known and explainable trade-off
+rather than a silently "fixed" edge case.
 
 ## Verification
 
 `models/cube_with_interior_point.obj` contains the 8 corners of a unit
-cube plus one point at the center. Running the hull builder on it
-correctly drops the interior point and returns exactly 8 hull vertices —
-confirming the interior-point rejection logic works as intended.
+cube plus one point at its center. Running the hull builder on this
+input correctly discards the interior point and returns exactly 8 hull
+vertices, confirming the algorithm's interior-point rejection works as
+intended.
 
-## Possible extensions (good "what would you add next" answers)
+## Possible Extensions
 
-- Merge coplanar triangles into proper polygonal faces
-- Replace brute force with an incremental or Quickhull algorithm for
-  O(n log n) performance
-- Add a BVH or octree for fast point-in-hull / collision queries on
-  larger meshes
-- Add STL file support alongside OBJ
-- Add a minimal OpenGL viewer to visualize the hull interactively
+- Merge coplanar triangles into clean polygonal faces
+- Replace brute force with Quickhull or an incremental algorithm for
+  O(n log n) performance on larger point sets
+- Add a BVH or octree for fast point-in-hull / collision queries
+- Add STL file format support alongside OBJ
+- Minimal OpenGL viewer for interactive visualization
