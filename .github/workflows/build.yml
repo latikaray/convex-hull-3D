@@ -1,0 +1,22 @@
+name: Build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile
+        run: g++ -std=c++17 -O2 -Wall -o hullbuilder src/main.cpp
+
+      - name: Run on random point cloud
+        run: ./hullbuilder
+
+      - name: Run on test cube (verify interior point rejection)
+        run: ./hullbuilder models/cube_with_interior_point.obj hull_output_cube.obj
